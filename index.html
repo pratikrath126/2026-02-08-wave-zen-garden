@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wave Zen Garden</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0a0a1a;
+            font-family: 'Inter', sans-serif;
+            color: white;
+            cursor: none;
+        }
+        canvas {
+            display: block;
+        }
+        .overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+        }
+        h1 {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            margin: 0;
+            opacity: 0.8;
+        }
+        .cursor-light {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(150, 180, 255, 0.3), transparent 60%);
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: width 0.2s, height 0.2s;
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300&display=swap" rel="stylesheet">
+</head><body>
+    <div class="overlay">
+        <h1>Wave Zen Garden</h1>
+    </div>
+    <canvas id="zenCanvas"></canvas>
+    <div class="cursor-light"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/simplex-noise@3.0.1/dist/simplex-noise.js"></script>
+    <script>
+        const canvas = document.getElementById('zenCanvas');
+        const ctx = canvas.getContext('2d');
+        const cursorLight = document.querySelector('.cursor-light');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        const simplex = new SimplexNoise();
+        const particleGrid = [];
+        const gridSize = 20;
+        const rows = Math.ceil(height / gridSize) + 1;
+        const cols = Math.ceil(width / gridSize) + 1;
+
+        const mouse = {
+            x: width / 2,
+            y: height / 2,
+            radius: 80,
+            intensity: 8
+        };
+
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.baseX = x;
+                this.baseY = y;
+                this.density = (Math.random() * 30) + 1;
+                this.size = 1.5;
+                this.vx = 0;
+                this.vy = 0;
+                this.dampening = 0.92;
+                this.restorationForce = 0.005;
+            }
+
+            update() {
+                let dx = this.x - mouse.x;
+                let dy = this.y - mouse.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < mouse.radius) {
+                    const force = (mouse.radius - distance) / mouse.radius * mouse.intensity;
+                    const angle = Math.atan2(dy, dx);
+                    this.vx += force * Math.cos(angle);
+                    this.vy += force * Math.sin(angle);
+                }
+
+                // Apply restoration force
+                this.vx += (this.baseX - this.x) * this.restorationForce;
+                this.vy += (this.baseY - this.y) * this.restorationForce;
+
+                // Apply dampening
+                this.vx *= this.dampening;
+                this.vy *= this.dampening;
+
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw(time) {
+                const noiseFactor = simplex.noise3D(this.baseX * 0.005, this.baseY * 0.005, time * 0.0001);
+                const hue = 200 + noiseFactor * 60; // Blues and purples
+                const lightness = 30 + Math.abs(this.vx + this.vy) * 4 + noiseFactor * 10;
+                const saturation = 60 + Math.abs(this.vx + this.vy) * 5;
+
+                ctx.fillStyle = `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function init() {
+            particleGrid.length = 0; // Clear the array
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            const rows = Math.ceil(height / gridSize) + 1;
+            const cols = Math.ceil(width / gridSize) + 1;
+
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    particleGrid.push(new Particle(j * gridSize, i * gridSize));
+                }
+            }
+        }
+
+        function animate(time) {
+            ctx.clearRect(0, 0, width, height);
+            for (const particle of particleGrid) {
+                particle.update();
+                particle.draw(time);
+            }
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', init);
+        
+        window.addEventListener('mousemove', e => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            cursorLight.style.left = e.clientX + 'px';
+            cursorLight.style.top = e.clientY + 'px';
+        });
+
+        window.addEventListener('mousedown', () => {
+            mouse.intensity = 15;
+            mouse.radius = 120;
+            cursorLight.style.width = '60px';
+            cursorLight.style.height = '60px';
+        });
+        
+        window.addEventListener('mouseup', () => {
+            mouse.intensity = 8;
+            mouse.radius = 80;
+            cursorLight.style.width = '30px';
+            cursorLight.style.height = '30px';
+        });
+
+        init();
+        animate(0);
+    </script>
+</body>
+</html>
